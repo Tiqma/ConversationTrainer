@@ -6,10 +6,17 @@ En svensk webbapp för dig som redan talar flytande och vill bli mer precis, lyh
 
 ## Träna
 
-- **Dagens pass** binder ihop ett begrepp, en dialog och en högläsning. Ett nytt tema visas varje lokal kalenderdag i en cykel på 30 dagar.
+- **Dagens pass** binder ihop ett begrepp, en dialog och en högläsning. Ett nytt tema visas varje lokal kalenderdag i en cykel på 60 dagar.
+- **Ordbanken** har 500 ord och uttryck i tio ämnen. Sök på ett ord, en betydelse eller ett exempel. Spara dina favoriter eller starta ett pass med upp till fem ord från ditt urval.
 - **Hitta rätt ord** börjar med en tanke. Försök ur minnet, ta en ledtråd eller jämför tre alternativ. Skriv sedan en ny mening. Ordbanken håller reda på nästa repetition.
-- **Samtal i praktiken** har 30 situationer i sex sammanhang. Skriv två repliker, förfina varje svar och jämför med en modellreplik. Filtret *Fördjupning* tar fram sex övningar i att förklara komplexa begrepp.
-- **Röst & tonfall** ger en uppskattning av lästempo, pauser och tonhöjdsvariation. Du kan också ta tiden själv utan mikrofon.
+- **Samtal i praktiken** har 60 situationer i sex sammanhang. Skriv två repliker, förfina varje svar och jämför med en exempelreplik. Filtret *Fördjupning* tar fram 14 övningar i att förklara komplexa begrepp.
+- **Röst & tonfall** ger en uppskattning av lästempo, pauser och tonhöjdsvariation. Öva med någon av de 60 texterna eller välj *Öva högt* efter responsen på din egen replik på 5–65 ord. Byt betoning och jämför två försök.
+
+### När går klockan?
+
+**Med mikrofon** väntar klockan på din röst. Tiden räknas från första till sista upptäckta röstljud. Under en paus står siffrorna stilla. Om du fortsätter räknas pausen in. När du har varit tyst i 2,5 sekunder visas resultatet automatiskt. Du kan trycka på *Stoppa och visa resultat* tidigare eller avmarkera automatiskt stopp före start om du behöver längre tankepauser. Tystnaden efter sista ordet räknas bort även om du stoppar själv.
+
+**Utan mikrofon** börjar tiden när du trycker på *Ta tid utan mikrofon* och slutar när du trycker på stopp. I båda lägena finns en tidsgräns på 45 sekunder. Om mikrofonen inte uppfattar någon röst under de första 12 sekunderna stängs den av.
 
 ## Kör lokalt
 
@@ -40,11 +47,13 @@ Namn om du anger ett, veckomål, datum, nummer på gjorda övningar, repetitions
 
 ## Projektstruktur
 
-React, TypeScript och Vite. Typsnitten DM Sans och Newsreader levereras lokalt via Fontsource. Ikonerna kommer från Lucide. Illustrationerna är genererade för Orda.
+React, TypeScript och Vite. Typsnittet DM Sans levereras lokalt via Fontsource. Ikonerna kommer från Lucide. Illustrationerna är genererade för Orda.
 
 | Fil | Ansvar |
 | --- | --- |
-| `src/words.ts`, `src/scenes.ts` | Ordförråd, dialoger och rösttexter. Varje index motsvarar ett tema. Lägg till nya teman sist för att bevara befintliga bokmärken. |
+| `src/words.ts`, `src/vocabulary.ts` | Ord, betydelser, ledtrådar, exempel och alternativ. Behåll ordningsföljden vid ändringar eftersom lokala bokmärken och repetitioner använder ordens index. |
+| `src/scenes.ts`, `src/lessons.ts` | Dialoger, rösttexter och koppling mellan pass och övningsord. De första 30 passen behåller sina tidigare index. |
+| `src/Bank.tsx`, `src/Dashboard.tsx` | Sökning, urval, översikt och dagens pass |
 | `src/coach.ts` | Textanalys och återkoppling |
 | `src/progress.ts` | Dagspass, veckor, sviter och repetitionsintervall |
 | `src/audio.ts`, `src/Voice.tsx` | Ljudanalys och mikrofonens livscykel |

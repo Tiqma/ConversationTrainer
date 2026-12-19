@@ -8,20 +8,23 @@ import {
   ChartNoAxesColumn,
   Check,
   ChevronDown,
-  Clock3,
   Flame,
-  House,
+  LayoutGrid,
   Layers,
-  LibraryBig,
-  Search,
-  Sun,
-  Sunrise,
+  CircleHelp,
+  Settings2,
   UserRound,
   X,
+  RefreshCw,
+  Target,
+  Menu,
+  Search,
 } from 'lucide-react'
+import Bank, { type Shelf } from './Bank.tsx'
+import Dashboard from './Dashboard.tsx'
+import { lessons, size } from './lessons.ts'
 import {
   dateKey,
-  dayNo,
   dueList,
   emptyDay,
   init,
@@ -33,10 +36,10 @@ import {
   type Progress,
   type Task,
 } from './progress.ts'
-import { cap, normalize } from './coach.ts'
+import { normalize } from './coach.ts'
 import { words } from './words.ts'
-import { contexts, scenes } from './scenes.ts'
-import { Art, categories, Listen, Save } from './common.tsx'
+import { contexts } from './scenes.ts'
+import { Art, categories } from './common.tsx'
 import Practice, { type Run } from './Practice.tsx'
 import './styles.css'
 
@@ -47,7 +50,7 @@ const pages = {
   framsteg: 'Framsteg',
   metod: 'Om Orda',
 }
-const tabs = [House, Layers, BookOpen, ChartNoAxesColumn]
+const tabs = [LayoutGrid, Layers, BookOpen, ChartNoAxesColumn]
 type Page = keyof typeof pages
 const storageKey = 'orda-progress-1'
 function readPage(): Page {
@@ -81,10 +84,31 @@ function Library({
 }) {
   const [area, select] = useState('Alla sammanhang')
   const [advanced, toggle] = useState(false)
+  const [query, search] = useState('')
+  const matching = lessons
+    .map((lesson, i) => ({ ...lesson, index: i }))
+    .filter(
+      ({ scene, word, advanced: deep }) =>
+        (!advanced || deep) &&
+        (area === scene.area || area === 'Alla sammanhang') &&
+        normalize(
+          [scene.title, scene.area, words[word].term, scene.voice, ...scene.turns.map((t) => t.line)].join(
+            ' ',
+          ),
+        ).includes(normalize(query)),
+    )
   return (
     <>
-      <h1>Övningar</h1>
-      <p>Välj ett sammanhang och öva på en sak i taget.</p>
+      <label className="search">
+        <Search size={20} />
+        <input
+          aria-label="Sök övningar"
+          type="search"
+          value={query}
+          onChange={(e) => search(e.target.value)}
+          placeholder={'Sök bland ' + lessons.length + ' samtalspass'}
+        />
+      </label>
       <div className="filters">
         <div className="choices">
           {(['all', ...modes] as const).map((m) => (
@@ -99,151 +123,68 @@ function Library({
           ))}
         </select>
       </div>
-      <label className="advanced">
-        <input type="checkbox" checked={advanced} onChange={(e) => toggle(e.target.checked)} /> Fördjupning ·
-        förklara svåra begrepp med egna ord
-      </label>
+      <div className="line options-line">
+        <label className="advanced">
+          <input type="checkbox" checked={advanced} onChange={(e) => toggle(e.target.checked)} /> Fördjupning
+          · förklara svåra begrepp med egna ord
+        </label>
+        <small aria-live="polite">{matching.length} pass</small>
+      </div>
+      {!matching.length && (
+        <div className="panel empty">
+          <p>Inga pass matchar dina val.</p>
+          <button
+            className="secondary"
+            onClick={() => {
+              toggle(false)
+              select('Alla sammanhang')
+              search('')
+            }}
+          >
+            Rensa filter
+          </button>
+        </div>
+      )}
       <div className="library">
-        {scenes.map((scene, index) =>
-          (!advanced || index >= 24) && (area === scene.area || area === 'Alla sammanhang') ? (
-            <div className="group" key={scene.title}>
-              <div className="line">
-                <h2>{scene.title}</h2>
-                <small>{scene.area}</small>
-              </div>
-              {modes
-                .filter((mode) => filter === 'all' || mode === filter)
-                .map((mode) => {
-                  const complete = Object.values(p.days).some((d) => d[mode].includes(index))
-                  return (
-                    <button key={mode} className="row" onClick={() => start({ mode, index })}>
-                      <div className={'tile ' + mode}>
-                        <Art mode={mode} />
-                      </div>
-                      <div>
-                        <b>{categories[mode].name}</b>
-                        <span>
-                          {mode === 'word'
-                            ? words[index].clue
-                            : mode === 'scene'
-                              ? scene.turns[0].line
-                              : scene.voice}
-                        </span>
-                      </div>
-                      {complete && <Check className="green" aria-label="Genomförd" />}
-                      <ArrowUpRight />
-                    </button>
-                  )
-                })}
+        {matching.map(({ scene, index: id, word }) => (
+          <div className="group" key={scene.title}>
+            <div className="line">
+              <h2>{scene.title}</h2>
+              <small>{scene.area}</small>
             </div>
-          ) : null,
-        )}
+            {modes
+              .filter((mode) => filter === 'all' || mode === filter)
+              .map((mode) => {
+                const index = mode === 'word' ? word : id
+                const complete = Object.values(p.days).some((d) => d[mode].includes(index))
+                return (
+                  <button key={mode} className="row" onClick={() => start({ mode, index })}>
+                    <div className={'tile ' + mode}>
+                      <Art mode={mode} />
+                    </div>
+                    <div>
+                      <b>{categories[mode].name}</b>
+                      <span>
+                        {mode === 'word'
+                          ? words[index].clue
+                          : mode === 'scene'
+                            ? scene.turns[0].line
+                            : scene.voice}
+                      </span>
+                    </div>
+                    {complete && <Check className="green" aria-label="Genomförd" />}
+                    <ArrowUpRight />
+                  </button>
+                )
+              })}
+          </div>
+        ))}
       </div>
     </>
   )
 }
 
 type Shared = { p: Progress; today: string; start: (tasks: Task[]) => void; save: (index: number) => void }
-function Bank({ p, today, start, save }: Shared) {
-  const [q, setQ] = useState('')
-  const [tab, choose] = useState('Alla')
-  const due = dueList(p, today)
-  const found = words
-    .map((_, i) => i)
-    .filter(
-      (i) =>
-        (tab === 'Alla' || (tab === 'Sparade' ? p.saved : due).includes(i)) &&
-        normalize(words[i].term + ' ' + words[i].meaning).includes(normalize(q)),
-    )
-    .sort((a, b) => words[a].term.localeCompare(words[b].term, 'sv'))
-  return (
-    <>
-      <h1>Ordbank</h1>
-      <p>Hitta ord efter betydelse, spara favoriter och repetera dem ur minnet.</p>
-      <div className="filters">
-        <div className="choices">
-          {['Alla', 'Sparade', 'Att repetera'].map((t, i) => (
-            <button key={t} aria-pressed={tab === t} onClick={() => choose(t)}>
-              {t} · {[words.length, p.saved.length, due.length][i]}
-            </button>
-          ))}
-        </div>
-        <label className="search">
-          <Search size={19} />
-          <input
-            aria-label="Sök i ordbanken"
-            type="search"
-            value={q}
-            placeholder="Sök ord eller betydelse"
-            onChange={(e) => setQ(e.target.value)}
-          />
-        </label>
-      </div>
-      {found.length > 0 ? (
-        <>
-          <button
-            className="secondary"
-            onClick={() =>
-              start(
-                found
-                  .slice()
-                  .sort((a, b) => Number(!!p.reviews[a]) - Number(!!p.reviews[b]))
-                  .slice(0, 5)
-                  .map((index) => ({ mode: 'word', index })),
-              )
-            }
-          >
-            Öva på {Math.min(5, found.length)} ord <ArrowRight />
-          </button>
-          <div className="wordlist">
-            {found.map((i) => (
-              <article className="panel" key={i}>
-                <div className="line">
-                  <div className="inline">
-                    <h2>{cap(words[i].term)}</h2>
-                    <Listen text={words[i].term} />
-                  </div>
-                  <Save saved={p.saved.includes(i)} onClick={() => save(i)} />
-                </div>
-                <p>{words[i].meaning}</p>
-                <p className="example">”{words[i].example}”</p>
-                <div className="line">
-                  <button className="textbtn" onClick={() => start([{ mode: 'word', index: i }])}>
-                    Träna <ArrowRight />
-                  </button>
-                  {p.reviews[i] && (
-                    <small>{due.includes(i) ? 'Dags att repetera' : 'Repetera ' + p.reviews[i].due}</small>
-                  )}
-                </div>
-              </article>
-            ))}
-          </div>
-        </>
-      ) : (
-        <div className="empty panel">
-          <Bookmark />
-          <p>
-            {q
-              ? 'Inga träffar. Prova ett annat sökord.'
-              : tab === 'Sparade'
-                ? 'Tryck på bokmärket vid ett ord så hamnar det här.'
-                : 'Inga ord att repetera i dag. När du övat på ett ord kommer det tillbaka tidigast i morgon.'}
-          </p>
-          <button
-            className="secondary"
-            onClick={() => {
-              setQ('')
-              choose('Alla')
-            }}
-          >
-            Visa alla ord
-          </button>
-        </div>
-      )}
-    </>
-  )
-}
-
 function Stats({ p, today, settings, start }: Shared & { settings: () => void }) {
   const days = week(today)
   const count = days.filter((day) => p.days[day]).length
@@ -252,8 +193,6 @@ function Stats({ p, today, settings, start }: Shared & { settings: () => void })
   const n = streak(p, today)
   return (
     <>
-      <h1>Dina framsteg</h1>
-      <p>Här ser du hur ofta du tränar och vilka övningar du har gjort.</p>
       <div className="panel">
         <div className="line">
           <h2>Veckans mål</h2>
@@ -294,10 +233,10 @@ function Stats({ p, today, settings, start }: Shared & { settings: () => void })
               <div className="line">
                 <b>{categories[m].name}</b>
                 <small>
-                  {new Set(all).size} av {scenes.length} unika · {all.length} totalt
+                  {new Set(all).size} av {size(m)} unika · {all.length} totalt
                 </small>
               </div>
-              <progress value={new Set(all).size} max={scenes.length} />
+              <progress value={new Set(all).size} max={size(m)} />
             </div>
           )
         })}
@@ -317,7 +256,6 @@ function Stats({ p, today, settings, start }: Shared & { settings: () => void })
 function Method() {
   return (
     <article className="reading">
-      <h1>Så fungerar Orda</h1>
       <p>Öva på att få fram en precis tanke, anpassa den till någon annan och låta rösten bära poängen.</p>
       <h2>När ordet sitter på tungan</h2>
       <p>
@@ -350,7 +288,14 @@ function Method() {
       <p>
         Läs en replik med betoning på olika ord. ”Jag sa inte <em>nu</em>” handlar om tid. ”<em>Jag</em> sa
         inte nu” handlar om vem som sa något. Lyssna själv efter skillnaden. Mikrofonen ger grova mått på
-        tempo, pauser och tonhöjd. Du kan alltid välja egen tidtagning.
+        tempo, pauser och tonhöjd. Efter responsen på en replik på 5–65 ord kan du välja <em>Öva högt</em> och
+        träna med dina egna ord.
+      </p>
+      <p>
+        Med mikrofon startar klockan vid det första röstljudet. När du tystnar stannar klockan. Om du
+        fortsätter räknas pausen in. Efter 2,5 sekunders tystnad visas resultatet automatiskt. Du kan stänga
+        av automatiken eller stoppa tidigare med knappen. Utan mikrofon mäts tiden från startknappen tills
+        klockan stoppas.
       </p>
       <h2>Om responsen och din integritet</h2>
       <p>
@@ -372,6 +317,10 @@ function Method() {
 function App() {
   const [page, setPage] = useState(readPage)
   const [p, update] = useState(load)
+  const [menu, open] = useState(false)
+  const [shelf, setShelf] = useState<Shelf>('Alla')
+  const [visit, refresh] = useState(0)
+  const priorScroll = useRef(0)
   const [today, setToday] = useState(dateKey)
   const [filter, setFilter] = useState<Mode | 'all'>('all')
   const [run, setRun] = useState<Run | null>(null)
@@ -382,12 +331,14 @@ function App() {
     dialog.current?.showModal()
   }
   const day = p.days[today] ?? emptyDay()
-  const dailyIndex = dayNo(p.start, today) % words.length
-  const wordIndex = (dailyIndex + 3) % words.length
-  const word = words[wordIndex]
+  const days = week(today)
+  const count = days.filter((day) => p.days[day]).length
   const n = streak(p, today)
   const due = dueList(p, today)
-  const go = (dest: Page) => {
+  const go = (dest: Page, section: Shelf = 'Alla') => {
+    open(false)
+    setShelf(section)
+    refresh((i) => i + 1)
     setRun(null)
     setPage(dest)
     setFilter('all')
@@ -423,6 +374,7 @@ function App() {
   const save = (i: number) =>
     update({ ...p, saved: p.saved.includes(i) ? p.saved.filter((id) => id !== i) : [...p.saved, i] })
   const start = (queue: Task[], daily = false, pos = 0) => {
+    if (!run) priorScroll.current = window.scrollY
     setRun({ queue, daily, pos })
     top()
   }
@@ -430,200 +382,169 @@ function App() {
     const seen = new Set(Object.values(p.days).flatMap((d) => d[mode]))
     const index =
       (mode === 'word' ? due.find((i) => i !== skip && !day.word.includes(i)) : undefined) ??
-      words.findIndex((_, i) => !seen.has(i) && i !== skip)
+      (mode === 'word' ? words : lessons).findIndex((_, i) => !seen.has(i) && i !== skip)
     start([
-      { mode, index: index < 0 ? (skip + 1 + (skip === -1 ? day[mode].length : 0)) % words.length : index },
+      { mode, index: index < 0 ? (skip + 1 + (skip === -1 ? day[mode].length : 0)) % size(mode) : index },
     ])
   }
   const shared = { p, today, start, save }
+  const exit = () => {
+    setRun(null)
+    window.speechSynthesis?.cancel()
+    requestAnimationFrame(() => window.scrollTo(0, priorScroll.current))
+  }
+  useEffect(() => {
+    function escape(e: KeyboardEvent) {
+      if (e.key === 'Escape') open(false)
+    }
+    window.addEventListener('keydown', escape)
+    return () => window.removeEventListener('keydown', escape)
+  }, [])
+  const profile = () => {
+    open(false)
+    goal()
+  }
   return (
     <>
-      <header>
-        <div className="wrap header-inner">
-          <a
-            href="#oversikt"
-            className="brand"
-            onClick={(e) => {
-              e.preventDefault()
-              go('oversikt')
-            }}
+      {menu && <button className="scrim" onClick={() => open(false)} aria-label="Stäng meny" />}
+      <aside className={menu ? 'open' : ''}>
+        <a
+          href="#oversikt"
+          className="brand"
+          onClick={(e) => {
+            e.preventDefault()
+            go('oversikt')
+          }}
+        >
+          <img src="./orda.svg" alt="" />
+          Orda
+        </a>
+        <nav aria-label="Huvudmeny">
+          {(Object.keys(pages) as Page[]).slice(0, 4).map((key, i) => {
+            const Icon = tabs[i]
+            return (
+              <a
+                key={key}
+                href={'#' + key}
+                aria-current={page === key && (key !== 'ordbank' || shelf === 'Alla') ? 'page' : undefined}
+                onClick={(e) => {
+                  e.preventDefault()
+                  go(key)
+                }}
+              >
+                <Icon />
+                {pages[key]}
+              </a>
+            )
+          })}
+          <div className="navbreak" />
+          <button
+            aria-pressed={page === 'ordbank' && shelf === 'Sparade'}
+            onClick={() => go('ordbank', 'Sparade')}
           >
-            <img src="./orda.svg" alt="" />
-            Orda
-          </a>
-          <nav>
-            {(Object.keys(pages) as Page[]).slice(0, 4).map((key, i) => {
-              const Icon = tabs[i]
-              return (
-                <a
-                  key={key}
-                  href={'#' + key}
-                  aria-current={page === key ? 'page' : undefined}
-                  onClick={(e) => {
-                    e.preventDefault()
-                    go(key)
-                  }}
-                >
-                  <Icon />
-                  {pages[key]}
-                </a>
-              )
-            })}
-          </nav>
+            <Bookmark />
+            Sparade ord<small>{p.saved.length}</small>
+          </button>
+          <button
+            aria-pressed={page === 'ordbank' && shelf === 'Att repetera'}
+            onClick={() => go('ordbank', 'Att repetera')}
+          >
+            <RefreshCw />
+            Repetition<small>{due.length}</small>
+          </button>
+        </nav>
+        <button className="weekgoal" onClick={() => go('framsteg')}>
+          <div className="line">
+            <b>
+              <Target size={18} /> Veckomål
+            </b>
+            <span>
+              {count} / {p.goal}
+            </span>
+          </div>
+          <div className="goaltrack">
+            {Array.from({ length: p.goal }, (_, i) => (
+              <span key={i} className={count > i ? 'filled' : ''} />
+            ))}
+          </div>
+          <small>
+            {count >= p.goal
+              ? 'Veckomålet är nått!'
+              : p.goal - count + ' ' + (p.goal - count === 1 ? 'träningsdag' : 'träningsdagar') + ' kvar'}
+          </small>
+        </button>
+        <nav className="sidebottom" aria-label="Mer">
+          <button onClick={() => go('metod')}>
+            <CircleHelp />
+            Metod & källor
+          </button>
+          <button onClick={profile}>
+            <Settings2 />
+            Inställningar
+          </button>
+        </nav>
+      </aside>
+      <div className="shell">
+        <header className="wrap">
+          <button
+            className="icon mobile"
+            aria-label="Öppna meny"
+            aria-expanded={menu}
+            onClick={() => open(true)}
+          >
+            <Menu />
+          </button>
+          {run ? <b>{run.daily ? 'Dagens pass' : 'Träning'}</b> : <h1>{pages[page]}</h1>}
           <div className="tools">
             <button
               className="streak"
               aria-label={n + ' dagar i rad, visa framsteg'}
               onClick={() => go('framsteg')}
             >
-              <Flame size={22} strokeWidth={1.7} />
+              <Flame size={21} />
               {n} {n === 1 ? 'dag' : 'dagar'}
             </button>
-            <button className="profile" onClick={goal} aria-label="Profil och träningsmål">
+            <button className="profile" onClick={profile} aria-label="Profil och träningsmål">
               <span>{p.name ? p.name[0].toLocaleUpperCase('sv-SE') : <UserRound size={20} />}</span>
               <ChevronDown size={16} />
             </button>
           </div>
-        </div>
-      </header>
-      {!local && (
-        <div role="alert" className="warn wrap">
-          Lokal lagring är blockerad. Framstegen försvinner om du laddar om sidan.
-        </div>
-      )}
-      {run ? (
-        <Practice
-          run={run}
-          saved={p.saved}
-          save={save}
-          exit={() => {
-            setRun(null)
-            top()
-          }}
-          complete={(independent) => {
-            update(record(p, today, run.queue[run.pos], run.daily, independent))
-            setRun({ ...run, pos: run.pos + 1 })
-            top()
-          }}
-          again={() => {
-            const prev = run.queue.at(-1)!
-            if (run.daily) go('ovningar')
-            else free(prev.mode, prev.index)
-          }}
-        />
-      ) : (
-        <main className={'wrap ' + page}>
+        </header>
+        {!local && (
+          <div role="alert" className="warn wrap">
+            Lokal lagring är blockerad. Framstegen försvinner om du laddar om sidan.
+          </div>
+        )}
+        {run && (
+          <Practice
+            run={run}
+            saved={p.saved}
+            save={save}
+            exit={exit}
+            complete={(independent) => {
+              update(record(p, today, run.queue[run.pos], run.daily, independent))
+              setRun({ ...run, pos: run.pos + 1 })
+              top()
+            }}
+            again={() => {
+              const prev = run.queue.at(-1)!
+              if (run.daily) go('ovningar')
+              else free(prev.mode, prev.index)
+            }}
+          />
+        )}
+        <main className={'wrap ' + page} hidden={!!run} key={visit}>
           {page === 'oversikt' && (
-            <>
-              <section className="hero">
-                <div className="copy">
-                  <div className="eyebrow">
-                    <Sunrise strokeWidth={2.2} />
-                    Dagens pass
-                  </div>
-                  <h1>
-                    Från tanke till{' '}
-                    <em>
-                      ord
-                      <svg viewBox="0 0 110 12" preserveAspectRatio="none" aria-hidden>
-                        <path d="M2 10 Q44 -2 108 5 Q110 6 107 7 Q54 4 3 12Z" />
-                      </svg>
-                    </em>
-                  </h1>
-                  <p>
-                    {day.steps === 3
-                      ? 'Dagens tre övningar är klara. Fortsätt i din egen takt eller kom tillbaka i morgon.'
-                      : 'Träna på att hitta rätt ord, uttrycka dig nyanserat och tala med större säkerhet.'}
-                  </p>
-                  <div className="hero-bottom">
-                    <button
-                      className="primary"
-                      onClick={() =>
-                        start(
-                          modes.map((mode) => ({ mode, index: dailyIndex })),
-                          true,
-                          day.steps % 3,
-                        )
-                      }
-                    >
-                      {day.steps === 3 ? 'Gör om passet' : day.steps ? 'Fortsätt passet' : 'Starta passet'}
-                      <ArrowRight />
-                    </button>
-                    <span>
-                      <Clock3 />
-                      {day.steps > 0 && day.steps < 3 ? (
-                        day.steps + ' av 3 klara'
-                      ) : (
-                        <>
-                          5 min <i /> 3 övningar
-                        </>
-                      )}
-                    </span>
-                  </div>
-                </div>
-                <img className="hero-art" src="./samtal.webp" alt="" fetchPriority="high" />
-              </section>
-              <section>
-                <div className="line section-title">
-                  <h2>Träna fritt</h2>
-                  <button className="textbtn" onClick={() => go('ovningar')}>
-                    Alla övningar <ArrowRight />
-                  </button>
-                </div>
-                <div className="cards">
-                  {modes.map((mode) => (
-                    <button key={mode} className={'card ' + mode} onClick={() => free(mode)}>
-                      <Art mode={mode} />
-                      <span className="round">
-                        <ArrowUpRight size={21} />
-                      </span>
-                      <h3>{categories[mode].name}</h3>
-                      <p>{categories[mode].text}</p>
-                    </button>
-                  ))}
-                </div>
-              </section>
-              {due.length > 0 && (
-                <section className="panel line">
-                  <b>{due.length} ord att repetera</b>
-                  <button
-                    className="textbtn"
-                    onClick={() => start(due.map((index) => ({ mode: 'word', index })))}
-                  >
-                    Repetera <ArrowRight />
-                  </button>
-                </section>
-              )}
-              <section className="today panel">
-                <div className="eyebrow">
-                  <Sun />
-                  Dagens ord
-                </div>
-                <div className="inline">
-                  <h2>{cap(word.term)}</h2>
-                  <Listen text={word.term} />
-                </div>
-                <p>{word.meaning}</p>
-                <Save saved={p.saved.includes(wordIndex)} onClick={() => save(wordIndex)} />
-              </section>
-            </>
+            <Dashboard {...shared} start={start} free={free} explore={() => go('ovningar')} />
           )}
           {page === 'ovningar' && (
             <Library filter={filter} setFilter={setFilter} start={(task) => start([task])} p={p} />
           )}
-          {page === 'ordbank' && <Bank {...shared} />}
+          {page === 'ordbank' && <Bank {...shared} initial={shelf} onShelf={setShelf} />}
           {page === 'framsteg' && <Stats {...shared} settings={goal} />}
           {page === 'metod' && <Method />}
         </main>
-      )}
-      {!run && (
-        <footer className="wrap">
-          <span>Orda · Samtalsträning</span>
-          <button onClick={() => go('metod')}>
-            <LibraryBig size={17} /> Metod & källor
-          </button>
-        </footer>
-      )}
+      </div>
       <dialog
         ref={dialog}
         onClick={(e) => {

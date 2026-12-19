@@ -3,12 +3,12 @@ import { ArrowRight, Bookmark, Check, Volume2 } from 'lucide-react'
 import type { Mode } from './progress.ts'
 
 export const categories = {
-  word: { name: 'Hitta rätt ord', text: 'Gå från tanke till träffsäkra ord och nyanserade uttryck.' },
+  word: { name: 'Hitta rätt ord', text: 'Utöka ditt ordförråd och hitta de rätta nyanserna.' },
   scene: {
     name: 'Samtal i praktiken',
-    text: 'Svara i verklighetsnära situationer och få konstruktiv respons.',
+    text: 'Öva på verkliga situationer och få respons på dina svar.',
   },
-  voice: { name: 'Röst & tonfall', text: 'Läs högt och få direkt respons på tempo, pauser och tonhöjd.' },
+  voice: { name: 'Röst & tonfall', text: 'Träna på tempo, pauser och betoning när du talar.' },
 }
 export function Art({ mode }: { mode: Mode }) {
   return <span aria-hidden="true" className={'art ' + mode} />

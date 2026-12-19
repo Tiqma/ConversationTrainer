@@ -7,13 +7,14 @@ import {
   CornerDownRight,
   Lightbulb,
   ListChecks,
+  Mic,
   Pencil,
   RotateCcw,
   X,
 } from 'lucide-react'
 import { scenes, skills, type Scene } from './scenes.ts'
 import { words, type Word } from './words.ts'
-import { cap, checkWord, feedback, transferFeedback } from './coach.ts'
+import { cap, checkWord, feedback, transferFeedback, tokens } from './coach.ts'
 import { categories, Continue, Listen, Save } from './common.tsx'
 import type { Task } from './progress.ts'
 import Voice from './Voice.tsx'
@@ -33,9 +34,11 @@ function Recall({
 }) {
   const [guess, type] = useState('')
   const [hint, setHint] = useState(0)
+  const [seenOptions, markOptions] = useState(false)
   const [choices, showChoices] = useState(false)
   const [answer, setAnswer] = useState('')
   const [attempted, tried] = useState(false)
+  const [retry, setRetry] = useState('')
   const [sentence, write] = useState('')
   const [checked, check] = useState(false)
   const [index] = useState(() => Math.floor(Math.random() * 3))
@@ -45,13 +48,34 @@ function Recall({
   const transfer = transferFeedback(sentence, word)
   const correct = match === 'target'
   const firstSound = word.term.slice(0, Math.min(3, word.term.length - 1))
-  const submit = () => done(!hint && !choices && !attempted && correct && checked && !transfer)
+  const submit = () => done(!hint && !seenOptions && !attempted && correct && checked && !transfer)
+  const gap = word.clue.includes('_____')
+  function guessWord(input: string) {
+    if (!input) return
+    if (!attempted && checkWord(input, word) !== 'target') {
+      tried(true)
+      setRetry(input)
+      type('')
+      setHint(1)
+      showChoices(false)
+    } else {
+      setAnswer(input)
+      setRetry('')
+    }
+  }
   return (
     <>
       <h1>Hitta rätt ord</h1>
-      <p>Vilket ord fångar tanken? Försök först utan hjälp.</p>
+      <p>
+        {gap
+          ? 'Fyll i luckan. Vilket ord har den här betydelsen?'
+          : 'Vilket ord fångar tanken? Försök först utan hjälp.'}
+      </p>
       <div className="quote word">
-        <blockquote>{word.clue}</blockquote>
+        <div>
+          {gap && <p className="definition">{word.meaning}</p>}
+          <blockquote>{word.clue}</blockquote>
+        </div>
       </div>
       {!answer ? (
         <>
@@ -60,7 +84,7 @@ function Recall({
               className="entry"
               onSubmit={(e) => {
                 e.preventDefault()
-                if (guess.trim()) setAnswer(guess.trim())
+                guessWord(guess.trim())
               }}
             >
               <input
@@ -78,7 +102,7 @@ function Recall({
           ) : (
             <div className="actions options">
               {options.map((o) => (
-                <button key={o} className="secondary" onClick={() => setAnswer(o)}>
+                <button key={o} className="secondary" onClick={() => guessWord(o)}>
                   {o}
                 </button>
               ))}
@@ -86,16 +110,24 @@ function Recall({
           )}
           {hint > 0 && (
             <div className="hint" role="status">
-              Ordet börjar med <b>{firstSound}…</b> <Listen text={firstSound} />{' '}
-              {hint > 1 && (
+              {retry && (
                 <p>
-                  {word.meaning} ({word.term.replaceAll(' ', '').length} bokstäver)
+                  {checkWord(retry, word) === 'related'
+                    ? '”' + retry + '” ligger nära.'
+                    : 'Du kan ha hittat ett annat uttryck.'}{' '}
+                  Försök igen med ordet vi söker eller visa svaret.
+                </p>
+              )}
+              Ordet börjar med <b>{firstSound}…</b> <Listen text={firstSound} />{' '}
+              {(hint > 1 || retry) && (
+                <p>
+                  {gap ? '' : word.meaning} ({word.term.replaceAll(' ', '').length} bokstäver)
                 </p>
               )}
             </div>
           )}
           <div className="actions minor">
-            {hint < 2 && (
+            {hint < (gap ? 1 : 2) && !retry && (
               <button className="textbtn" onClick={() => setHint(hint + 1)}>
                 <Lightbulb />
                 {hint ? 'En ledtråd till' : 'Ledtråd'}
@@ -104,8 +136,8 @@ function Recall({
             <button
               className="textbtn"
               onClick={() => {
+                markOptions(true)
                 showChoices(!choices)
-                tried(true)
               }}
             >
               {choices ? <Pencil /> : <ListChecks />}
@@ -195,7 +227,31 @@ function Recall({
   )
 }
 
-function Conversation({ scene, done, last }: { scene: Scene; done: () => void; last: boolean }) {
+const challenges: Record<Scene['turns'][number]['skill'], string> = {
+  ask: 'Testa frågan högt. Skulle du själv vilja svara på den? Pröva att byta ut en allmän formulering mot en detalj du just hörde.',
+  listen: 'Betona olika ord i din tolkning. Vilken version låter mest som en fråga som den andra får rätta?',
+  nuance: 'Prova att vända på ordningen mellan medhåll och invändning. Vilken tanke får mest tyngd i slutet?',
+  reason:
+    'Tänk dig att du får följdfrågan ”Hur vet du det?”. Vilket exempel skulle göra ditt skäl lättare att pröva?',
+  illustrate:
+    'Pröva att ge samma bild i en enda mening. Vilken detalj behöver vara kvar för att scenen ska gå att se framför sig?',
+  propose: 'Säg förslaget högt. Skulle den andra personen veta vad nästa steg blir om ni är överens?',
+  boundary:
+    'Säg samma sak en gång till, utan att förklara varför. Hörs det fortfarande både vad du vill och var din gräns går?',
+  rethink: 'Byt perspektiv. Vilket konkret fynd skulle få någon som tycker tvärtom att tänka om?',
+}
+
+function Conversation({
+  scene,
+  done,
+  last,
+  rehearse,
+}: {
+  scene: Scene
+  done: () => void
+  last: boolean
+  rehearse: (s: string) => void
+}) {
   const [step, advance] = useState(0)
   const [value, setValue] = useState('')
   const [first, remember] = useState('')
@@ -203,7 +259,10 @@ function Conversation({ scene, done, last }: { scene: Scene; done: () => void; l
   const [draft, setDraft] = useState('')
   const editor = useRef<HTMLTextAreaElement>(null)
   const turn = scene.turns[step]
+  const count = tokens(value).length
   const { strengths, advice } = feedback(value, turn)
+  const original = draft ? feedback(draft, turn) : null
+  const resolved = original?.advice.filter((t) => !advice.includes(t)) ?? []
   const next = () => {
     if (step === 1) {
       done()
@@ -271,13 +330,18 @@ function Conversation({ scene, done, last }: { scene: Scene; done: () => void; l
         <>
           <section className="answer" aria-live="polite">
             <h3>Respons på din replik</h3>
+            {resolved.length > 0 && strengths.length > 0 && (
+              <p className="green">
+                Du har bearbetat ditt svar. Jämför med första försöket och läs båda versionerna högt.
+              </p>
+            )}
             {strengths.map((t) => (
               <p className="point" key={t}>
                 <Check />
                 {t}
               </p>
             ))}
-            {advice.map((t) => (
+            {advice.slice(0, 2).map((t) => (
               <p className="point suggestion" key={t}>
                 <CornerDownRight />
                 {t}
@@ -286,11 +350,15 @@ function Conversation({ scene, done, last }: { scene: Scene; done: () => void; l
             {!advice.length && (
               <p className="point">
                 <CornerDownRight />
-                Vässa repliken genom att säga den på ett andetag. Vad kan du stryka utan att tappa poängen?
+                {challenges[turn.skill]}
               </p>
             )}
-            <strong>Ett sätt att säga det</strong>
-            <p className="example">”{turn.model}”</p>
+            <details>
+              <summary>Visa en exempelreplik</summary>
+              <p className="example">
+                ”{turn.model}” <Listen text={turn.model} />
+              </p>
+            </details>
             <small>
               Responsen följer språkregler för övningen. Andra formuleringar kan fungera lika bra.
             </small>
@@ -307,6 +375,12 @@ function Conversation({ scene, done, last }: { scene: Scene; done: () => void; l
               <Pencil />
               Förfina svaret
             </button>
+            {count >= 5 && count <= 65 && (
+              <button className="secondary" onClick={() => rehearse(value.trim())}>
+                <Mic />
+                Öva högt
+              </button>
+            )}
             {step === 0 ? (
               <button className="primary" onClick={next}>
                 Nästa replik <ArrowRight />
@@ -331,13 +405,19 @@ type Props = {
   save: (index: number) => void
 }
 export default function Practice({ run, exit, complete, again, saved, save }: Props) {
+  const [spoken, rehearse] = useState('')
+  const revise = () => {
+    window.speechSynthesis?.cancel()
+    rehearse('')
+    window.scrollTo(0, 0)
+  }
   const task = run.queue[run.pos]
   const last = run.pos === run.queue.length - 1
   const done = () => complete(false)
   const label = run.daily
     ? 'Dagens pass'
     : run.queue.length > 1
-      ? 'Repetition'
+      ? 'Ordträning'
       : categories[run.queue[0].mode].name
   if (!task)
     return (
@@ -378,7 +458,11 @@ export default function Practice({ run, exit, complete, again, saved, save }: Pr
   return (
     <main className="practice" key={run.pos}>
       <div className="runbar">
-        <button className="icon" aria-label="Tillbaka" onClick={exit}>
+        <button
+          className="icon"
+          aria-label={spoken ? 'Tillbaka till samtalet' : 'Tillbaka'}
+          onClick={spoken ? revise : exit}
+        >
           <ChevronLeft />
         </button>
         <strong>
@@ -405,9 +489,22 @@ export default function Practice({ run, exit, complete, again, saved, save }: Pr
           saved={saved.includes(index)}
         />
       ) : mode === 'scene' ? (
-        <Conversation scene={scenes[index]} last={last} done={done} />
+        <>
+          <div hidden={!!spoken}>
+            <Conversation
+              scene={scenes[index]}
+              last={last}
+              done={done}
+              rehearse={(s) => {
+                rehearse(s)
+                window.scrollTo(0, 0)
+              }}
+            />
+          </div>
+          {spoken && <Voice voice={spoken} done={revise} />}
+        </>
       ) : (
-        <Voice scene={scenes[index]} last={last} done={done} />
+        <Voice voice={scenes[index].voice} stress={scenes[index].stress} last={last} done={done} />
       )}
     </main>
   )

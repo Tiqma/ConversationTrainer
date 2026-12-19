@@ -88,3 +88,25 @@ Böckerna nedan ger arbetssätt att pröva. De är inte i sig belägg för att e
 4. **Vecka fyra.** Välj en ny fråga. Förklara den på trettio sekunder för en vän och på en minut för en yrkeskunnig person. Be var och en återge din huvudpoäng.
 
 Efter en vecka utan att titta i ordbanken kan du försöka hämta fram orden igen i nya sammanhang. Jämför hur ofta du behöver ledtrådar och hur väl lyssnarnas sammanfattningar stämmer med vad du ville få fram. En obruten träningssvit säger bara hur regelbundet du övar.
+
+## 7. Vad granskningen av övningarna ändrade
+
+### När flera ord passar
+
+I meningen ”Jag vill _____ min roll i beslutet” kan både *förtydliga* och *precisera* fungera. En lucka ensam ger för lite stöd för att välja mellan dem. Därför visas också den avsedda betydelsen. Testa sedan nyansen muntligt. Vad ändras om du säger ”Jag vill göra min roll lättare att förstå” jämfört med ”Jag vill ange exakt vad jag ansvarar för”? En annan formulering kan fungera utmärkt trots att den inte träffar övningsordet.
+
+[Kornell, Hays & Bjork, 2009](https://doi.org/10.1037/a0015729) fann i experiment med bland annat kunskapsfrågor att ett eget misslyckat försök före återkoppling kunde hjälpa senare inlärning. [Dunlosky med flera, 2013](https://doi.org/10.1177/1529100612453266) gav övning genom självtest och spridd träning starkt stöd i sin forskningsöversikt. I Orda får du därför försöka igen med stöd efter en miss och sedan använda ordet i ett nytt sammanhang. Du kan alltid visa svaret. Studierna prövar inte just den här följden av moment eller hur snabbt du hittar ord i ett verkligt samtal.
+
+### När en korrekt början döljer ett dåligt svar
+
+”Jag förstår att du är helt värdelös på ditt jobb, eller?” innehåller flera ytliga tecken på lyssnande. Den som hör repliken får ändå en förolämpning. Vi testade också förhastade råd, ledande frågor, upprepningar och svar utan koppling till den andra personens ord. Responsen tar nu hänsyn till sådana mönster innan den ger beröm. Granska gärna appens råd själv. Kan den andra personen korrigera din tolkning utan att behöva försvara sig?
+
+Efter ett omtag kan du jämföra dina versioner och sedan öppna en exempelreplik. Övningen bedömer vissa språkliga drag. Den kan missa både en välfunnen omskrivning och en subtil förolämpning. De 120 exempelreplikerna används som kontroll av reglerna. Att reglerna känner igen våra egna exempel visar inte hur väl de tolkar nya användares svar.
+
+### När klockan stör samtalet
+
+Pröva att läsa samma egna replik två gånger. Betona ”jag” och sedan ”fredag” i ”Jag kan ta mötet på fredag”. Den första versionen kan besvara frågan om vem som har tid, den andra när mötet kan hållas. Fundera på vilken fråga din samtalspartner faktiskt ställde. En ändrad hastighet berättar inte vilken tolkning som nådde fram.
+
+Med mikrofon mäts tiden mellan de första och sista upptäckta röstljuden. Startsträckan och tystnaden efteråt tas bort. En paus mitt i repliken hör till framförandet och räknas in när du fortsätter. Automatisk avslutning efter 2,5 sekunders tystnad är ett praktiskt gränsvärde för en kort läsövning. Stäng av funktionen före start om du vill kunna dröja längre. Gränsvärdet säger ingenting om hur lång en naturlig samtalspaus bör vara.
+
+Tidsberäkningen har kontrollerats med syntetiska ljud, avbrott och tystnad. Det återstår att pröva den systematiskt med verkliga röster, dialekter, mikrofoner och bakgrundsljud. Utan mikrofon mäter appen tiden mellan knapptryckningarna och ger endast respons på lästempo.

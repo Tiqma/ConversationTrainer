@@ -1,6 +1,8 @@
+import { vocabulary } from './vocabulary.ts'
 // The definition, retrieval prompt and model sentence are deliberately different.
 export type Word = {
   term: string
+  topic: string
   meaning: string
   clue: string
   options: [string, string]
@@ -20,7 +22,7 @@ function word(
   transfer: string,
   accept: string[] = [],
 ): Word {
-  return { term, meaning, clue, options, distinction, example, transfer, accept }
+  return { term, meaning, clue, options, distinction, example, transfer, accept, topic: 'Grundpass' }
 }
 
 export const words = [
@@ -325,3 +327,42 @@ export const words = [
     ['dissonans', 'inre konflikt', 'samvetskval'],
   ),
 ]
+
+// Keep existing positions stable. The topic and position identify each item in stored progress.
+export const topics = Object.keys(vocabulary)
+const originalTopics = [
+  2, 1, 6, 0, 3, 2, 5, 4, 6, 1, 2, 2, 5, 7, 6, 1, 3, 0, 7, 4, 6, 9, 3, 8, 1, 1, 6, 7, 3, 8,
+]
+originalTopics.forEach((topic, i) => (words[i].topic = topics[topic]))
+const prompts = [
+  'Skriv en replik där du för ett samtal vidare.',
+  'Pröva ordet när du granskar en nyhet eller ett påstående.',
+  'Beskriv ett ögonblick som väckte en känsla hos dig.',
+  'Berätta om en situation mellan två människor.',
+  'Använd ordet i ett samtal med en kollega.',
+  'Beskriv en fråga som berör människor där du bor.',
+  'Använd ordet när du berättar om något du sett, läst eller hört.',
+  'Förklara ett val du behövt göra.',
+  'Skriv en mening om något du tycker är viktigt.',
+  'Skriv om något som hänt i veckan. Välj dina ord med omsorg.',
+]
+for (const [topicIndex, topic] of topics.entries()) {
+  const items = vocabulary[topic]
+  items.forEach(([term, meaning, pattern], i) => {
+    const alternatives = [items[(i + items.length - 1) % items.length], items[(i + 2) % items.length]]
+    const example = pattern.replace('~', term)
+    words.push({
+      topic,
+      term,
+      example,
+      meaning: meaning[0].toUpperCase() + meaning.slice(1) + '.',
+      clue: pattern.replace('~', '_____'),
+      options: [alternatives[0][0], alternatives[1][0]],
+      distinction: alternatives
+        .map(([name, definition]) => '”' + name + '” betyder ' + definition + '.')
+        .join(' '),
+      transfer: prompts[topicIndex],
+      accept: [],
+    })
+  })
+}

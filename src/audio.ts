@@ -40,10 +40,28 @@ export function pitchHz(samples: Float32Array, sampleRate: number) {
   return lag ? sampleRate / lag : 0
 }
 
+export const silenceLimit = 2.5
+// Reject isolated clicks, requiring three voiced windows within 300 ms.
+// Use the same boundaries for the live clock, automatic stop and feedback.
+export function speechClock(frames: Reading[], now: number) {
+  const audible = frames.filter((f) => f.level > 0.009 && f.pitch > 0)
+  const spoken = audible.filter((_, i) => {
+    const from = Math.max(0, i - 2)
+    for (let j = from; j <= i && j + 2 < audible.length; j++)
+      if (audible[j + 2].time - audible[j].time < 0.3) return true
+    return false
+  })
+  const start = spoken[0]?.time
+  const end = spoken.at(-1)?.time
+  const seconds = end === undefined ? 0 : end - start + 0.06
+  const silence = end === undefined ? 0 : Math.max(0, now - end)
+  return { spoken, seconds, silence, finished: silence >= silenceLimit }
+}
+
 export function estimate(count: number, elapsed: number, readings: Reading[] | null): Result | null {
-  const spoken = readings?.filter((r) => r.level > 0.009 && r.pitch > 0) ?? []
-  const seconds =
-    readings && spoken.length > 1 ? spoken[spoken.length - 1].time - spoken[0].time + 0.06 : elapsed
+  const clock = speechClock(readings ?? [], elapsed)
+  const { spoken } = clock
+  const seconds = readings ? clock.seconds : elapsed
   if (seconds < 1 || (readings && spoken.length < 10)) return null
   let pauses = 0
   for (let i = 1; i < spoken.length; i++) if (spoken[i].time - spoken[i - 1].time > 0.55) pauses++
@@ -57,7 +75,7 @@ export function estimate(count: number, elapsed: number, readings: Reading[] | n
 
 export function paceTip(rate: number) {
   if (rate > 270 || rate < 45)
-    return 'Tiden verkar ovanlig för texten. Läs hela stycket en gång och stoppa direkt efter sista ordet.'
+    return 'Tiden verkar ovanlig för texten. Prova igen. Läs hela stycket en gång i samtalstempo.'
   if (rate > 165)
     return 'Tempot är högt för den här övningen. Vila en kort stund efter huvudpoängen så får den tid att landa.'
   if (rate < 105)

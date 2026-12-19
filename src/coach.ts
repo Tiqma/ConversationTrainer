@@ -2,7 +2,7 @@ import type { Skill, Turn } from './scenes.ts'
 import type { Word } from './words.ts'
 
 export const normalize = (s: string) => s.normalize('NFC').trim().toLocaleLowerCase('sv-SE')
-export const tokens = (s: string) => normalize(s).match(/[\p{L}\p{M}]+/gu) ?? []
+export const tokens = (s: string): string[] => normalize(s).match(/[\p{L}\p{M}]+/gu) ?? []
 export const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 
 export function checkWord(value: string, word: Word) {
@@ -61,7 +61,13 @@ export function feedback(value: string, turn: Turn) {
   const list = tokens(s)
   const [pattern, yes, change] = rules[turn.skill]
   const useful = new Set(list).size >= 3 && list.some((w) => /[aeiouyåäö]/.test(w))
-  const topic = turn.pattern.test(s)
+  const sharedDetail = tokens(turn.line).some(
+    (w) =>
+      w.length >= 6 &&
+      !/^(skulle|egentligen|kanske|tycker|aldrig|ganska|verkligen|vilken|alltid)$/.test(w) &&
+      list.includes(w),
+  )
+  const topic = turn.pattern.test(s) || sharedDetail
   const good = useful && topic && pattern.test(s)
   const strengths: string[] = []
   const advice: string[] = []
@@ -72,7 +78,7 @@ export function feedback(value: string, turn: Turn) {
       advice: ['Du upprepar hela repliken. Välj en detalj och ge den tillbaka med egna ord.', change],
     }
   const harsh = s.match(
-    /du (?:fattar (?:inget|inte)|har (?:helt )?fel|är (?:en )?(?:idiot|dum|korkad)|gör alltid|gör aldrig)|håll käften|skitsnack|idiot|löjligt|vilken dum|du borde bara|det är ju uppenbart|skärp dig/,
+    /ryck upp dig|det är (?:väl |ju )?(?:inget|ingenting) att|sluta (?:gnäll|klag|överdriv)|vad är det för fel på dig|du (?:är|verkar|låter) (?:ju |så |helt |en |bara )*(?:värdelös|löjlig|dum|korkad|patetisk|hopplös|trög|otacksam|inkompetent)|du (?:fattar (?:inget|inte)|har (?:helt )?fel|är (?:en )?(?:idiot|dum|korkad)|gör alltid|gör aldrig)|håll käften|skitsnack|idiot|löjligt|vilken dum|du borde bara|det är ju uppenbart|skärp dig/,
   )
   if (harsh)
     advice.push(
@@ -80,11 +86,37 @@ export function feedback(value: string, turn: Turn) {
         harsh[0] +
         '” riskerar att stänga samtalet. Beskriv i stället vad du reagerar på och hur du tolkar det.',
     )
+  if (harsh) return { strengths: [], advice: [...advice, change] }
+  if (
+    turn.skill === 'listen' &&
+    /du (?:ska|måste|borde|behöver) (?:ju |väl )?(?:bara |sluta |göra |ta |vara |tänka |försöka )/.test(s)
+  ) {
+    return {
+      strengths: [],
+      advice: [
+        'Du går direkt till ett råd. Återge först hur situationen verkar kännas och fråga om personen vill ha förslag.',
+      ],
+    }
+  }
+  if (
+    turn.skill === 'ask' &&
+    /(?:varför|hur) (?:kan|kunde|har|gör|är) du (?:inte bara|alltid|aldrig|så )/.test(s)
+  ) {
+    return {
+      strengths: [],
+      advice: ['Frågan innehåller redan en värdering. Prova att fråga vad som hände innan du antar varför.'],
+    }
+  }
   if (!useful)
     advice.push('Jag får inte grepp om din tanke än. Formulera en hel replik om det personen just sa.')
-  if (!topic) advice.push('Gör kopplingen tydligare. ' + turn.focus + ' är en bra utgångspunkt.')
+  if (!topic)
+    advice.push(
+      'Jag är osäker på kopplingen till situationen. ' +
+        turn.focus +
+        ' kan vara en ingång om du vill förtydliga.',
+    )
   if (!pattern.test(s) || !useful) advice.push(change)
-  if (good && !harsh) strengths.push(yes)
+  if (good) strengths.push(yes)
   if (good && ['ask', 'listen'].includes(turn.skill) && !s.includes('?') && !s.includes('berätta'))
     advice.push('Runda av med en tydlig fråga så att den andra får ordet.')
   if (
@@ -138,18 +170,41 @@ export function feedback(value: string, turn: Turn) {
     advice.push('Ge huvudpoängen en egen mening. Lägg förklaringen efter en paus.')
   if ((s.match(/\?/g)?.length ?? 0) > 1)
     advice.push('Välj en fråga i taget. Flera frågor på rad kan göra det svårt att veta var man ska börja.')
-  if (useful && topic && !strengths.length && !harsh) strengths.push('Du tar upp en detalj från situationen.')
+  if (useful && topic && !strengths.length) strengths.push('Du tar upp en detalj från situationen.')
   return { strengths, advice: advice.slice(0, 3) }
+}
+
+// Allow common Swedish inflections without accepting arbitrary longer words
+// that happen to start the same way (e.g. etikett for etik).
+function matchesForm(base: string, part?: string) {
+  if (!part) return false
+  if (part === base) return true
+  if (part.startsWith(base)) {
+    const ending = part.slice(base.length)
+    if (
+      /^(s|n|ns|r|rna|en|ens|et|ets|na|a|e|ar|arna|or|orna|er|erna|are|ast|aste|de|des|t|ts)$/.test(ending) &&
+      !(base.endsWith('s') && ending === 't')
+    )
+      return true
+  }
+  if (base.endsWith('a') && part.startsWith(base.slice(0, -1))) {
+    if (/^(or|orna|er|erna|de|des|te|tes|t|ts|d|da)$/.test(part.slice(base.length - 1))) return true
+  }
+  if (base.endsWith('en') && part === base.slice(0, -2) + 'na') return true
+  if (base.endsWith('ad') && part === base.slice(0, -1) + 't') return true
+  if (base.endsWith('d') && part === base.slice(0, -1) + 't') return true
+  if (/ta$/.test(base) && [base.slice(0, -2) + 'tog', base.slice(0, -2) + 'tagit'].includes(part)) return true
+  return false
 }
 
 export function transferFeedback(value: string, word: Word) {
   const parts = tokens(value)
-  const stems = tokens(word.term).map((w) => w.replace(/(?:a|ad|e)$/, ''))
-  const contains = parts.some((_, i) => stems.every((stem, j) => parts[i + j]?.startsWith(stem)))
+  const target = tokens(word.term)
+  const contains = parts.some((_, i) => target.every((base, j) => matchesForm(base, parts[i + j])))
   if (!contains)
     return 'Jag hittar inte övningsordet. Skriv om meningen med ”' + word.term + '” eller en böjning av det.'
   if (new Set(parts).size < 5) return 'Lägg till en konkret situation. Vem pratar du med och vad har hänt?'
-  if (parts.join(' ') === tokens(word.example).join(' '))
+  if (parts.join(' ') === tokens(word.example).join(' ') || parts.join(' ') === tokens(word.clue).join(' '))
     return 'Prova ett annat exempel än mitt. Ta en händelse från din egen vardag.'
   return ''
 }
